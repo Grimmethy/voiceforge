@@ -1,0 +1,11 @@
+{
+  "name": "voiceforge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Narration (Kokoro TTS) and an LLM-picked music + SFX score from a cleared library. Standalone local app embedded as an Agent Manager dashboard tab; NOT an agent-manager task-source plugin. register.js is a documented no-op so it can be listed in plugins.json. The app itself is Python (server/) + a static web UI (web/). STUB: no functionality yet, the tab shows the spec and backlog.",
+  "license": "MIT",
+  "main": "register.js",
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
