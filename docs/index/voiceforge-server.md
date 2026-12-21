@@ -1,0 +1,9 @@
+# voiceforge: server/
+
+<!-- wiki-index:start -->
+Back to the [[doc/index/voiceforge|repo map]].
+
+## files
+
+- `server/app.py` -- A Flask stub app defining routes for health, config, backlog, and static files, with placeholder handlers for API endpoints.
+<!-- wiki-index:end -->
