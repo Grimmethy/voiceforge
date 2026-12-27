@@ -1,14 +1,14 @@
 # VoiceForge
 
-Narration (Kokoro TTS) and an LLM-picked music + SFX score from a cleared library.
+A planned sound tool for the video family: narration with Kokoro, plus music and sound effects picked from a cleared library.
 
-> **STUB.** The server, tab and spec exist; the real functionality is not built. See `Docs/PRODUCT_SPEC.md` and the backlog in `Docs/BACKLOG.md`.
+**Status: a design, not a program yet.** The page shows the spec and backlog. See `Docs/PRODUCT_SPEC.md`.
 
-Part of the PromptForge / AdForge ecosystem (`SecondBrain/Projects/promptforge-ecosystem.md`, section 4), **Phase 3 (AdForge roadmap)**.
+`./run.sh` starts the page on http://127.0.0.1:7436. Tests: `.venv/bin/python -m unittest discover -s test`
 
-```
-./run.sh            # starts the Flask server on 127.0.0.1:7436 (creates .venv on first run)
-```
+## Part of a family
+Each tool is its own small Flask app with a browser page, and also opens as a tab in Agent Manager's dashboard.
+PromptForge (stills) -> SceneForge (layered scenes) -> VideoForge (moving clips) -> CutForge (the finished film).
+StageForge (3D staging) and VoiceForge (voice, music, sound) are planned pieces.
 
-Embedded in the Agent Manager dashboard as the **🎙️ VoiceForge** tab (Forges group) via the manifest-driven tab mechanism
-(`ui/voiceforge-tab.js`, `plugins.json` entry). The tab shows the role, planned contract, dependencies, risks and the backlog.
+MIT licence. The models and their weights have their own licences: check those before you use the output commercially.
