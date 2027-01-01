@@ -78,6 +78,57 @@ class VoRouteTests(unittest.TestCase):
         synth.assert_not_called()
         self.assertFalse(os.path.exists(self.vo_dir))
 
+    def test_malformed_json_returns_400_with_custom_error(self):
+        """Kills mutant line-127: silent=True -> silent=False.
+
+        With silent=True the handler sees None and returns our custom 400
+        carrying "body must be". With silent=False Flask raises BadRequest
+        itself and returns its own error payload -- no "body must be".
+        """
+        resp = self.client.post(
+            "/api/vo",
+            data="{invalid json",
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("body must be", resp.data.decode("utf-8"))
+
+    def test_non_object_body_is_rejected(self):
+        """Kills mutant line-128: first `or` -> `and`.
+
+        With the original `or`, a non-dict body is rejected before any
+        attribute access. With `and`, the handler reaches
+        `body.get("lines")` on a list, which raises AttributeError and
+        turns into a 500 instead of our 400.
+        """
+        resp = self.client.post(
+            "/api/vo", json=["not", "an", "object"]
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_empty_text_line_is_rejected(self):
+        """Kills mutant line-139: `or` -> `and`.
+
+        An empty string is a valid str, so `not isinstance(text, str)` is
+        False. The original `or` still catches it via `not text.strip()`.
+        The `and` mutant requires both to be True and lets it through.
+        """
+        with mock.patch("kokoro_client.synthesize", side_effect=fake_audio):
+            resp = self.post([{"id": "line_one", "text": ""}])
+        self.assertEqual(resp.status_code, 400)
+
+    def test_existing_output_dir_is_reused(self):
+        """Kills mutant line-157: exist_ok=True -> exist_ok=False.
+
+        Pre-create the output directory; the real code tolerates it with
+        exist_ok=True. The mutant raises FileExistsError and the route
+        falls back to a 500.
+        """
+        os.makedirs(self.vo_dir, exist_ok=True)
+        with mock.patch("kokoro_client.synthesize", side_effect=fake_audio):
+            resp = self.post(LINES)
+        self.assertEqual(resp.status_code, 200)
+
 
 class KokoroClientTests(unittest.TestCase):
     def setUp(self):
