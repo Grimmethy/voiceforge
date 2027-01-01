@@ -11,13 +11,16 @@ and is embedded as an <iframe> in the agent-manager dashboard (Forges group).
 import os
 import re
 
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
+
+import kokoro_client
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(_HERE)
 WEB_DIR = os.path.join(ROOT, "web")
 BACKLOG = os.path.join(ROOT, "Docs", "BACKLOG.md")
 PORT = int(os.environ.get("VOICEFORGE_PORT", "7436"))
+VO_OUTPUT_DIR = os.environ.get("VO_OUTPUT_DIR", os.path.join(ROOT, "data", "vo"))
 
 INFO = {
     "tagline": "Narration (Kokoro TTS) and an LLM-picked music + SFX score from a cleared library",
@@ -113,7 +116,60 @@ def _not_built(*_a, **_k):
     return jsonify({"error": "not built yet", "app": "voiceforge", "see": "Docs/PRODUCT_SPEC.md"}), 501
 
 
-app.add_url_rule("/api/vo", endpoint="r0", view_func=_not_built, methods=["POST"])
+_LINE_ID = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def _bad_request(msg):
+    return jsonify({"error": msg, "app": "voiceforge"}), 400
+
+
+def _vo():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not isinstance(body.get("lines"), list) or not body["lines"]:
+        return _bad_request('body must be {"lines": [{"id": ..., "text": ...}, ...]} with at least one line')
+    lines, seen = [], set()
+    for item in body["lines"]:
+        if not isinstance(item, dict):
+            return _bad_request("each line must be an object with id and text")
+        lid, text = item.get("id"), item.get("text")
+        if not isinstance(lid, str) or not _LINE_ID.fullmatch(lid):
+            return _bad_request("line id must be letters, digits, '_' or '-': %r" % (lid,))
+        if lid in seen:
+            return _bad_request("duplicate line id: %s" % lid)
+        if not isinstance(text, str) or not text.strip():
+            return _bad_request("line %s needs non-empty text" % lid)
+        seen.add(lid)
+        lines.append((lid, text))
+
+    # Synthesize everything in memory first so an unreachable sidecar writes no files.
+    audio, failed = {}, {}
+    try:
+        for lid, text in lines:
+            try:
+                audio[lid] = kokoro_client.synthesize(text)
+            except kokoro_client.KokoroLineError as exc:
+                failed[lid] = str(exc)
+    except kokoro_client.KokoroUnreachable as exc:
+        return jsonify({"error": "kokoro sidecar unreachable", "detail": str(exc), "app": "voiceforge"}), 503
+
+    results, written = [], []
+    try:
+        os.makedirs(VO_OUTPUT_DIR, exist_ok=True)
+        for lid, _text in lines:
+            if lid in failed:
+                results.append({"id": lid, "status": "failed", "error": failed[lid]})
+                continue
+            name = lid + ".wav"
+            with open(os.path.join(VO_OUTPUT_DIR, name), "wb") as handle:
+                handle.write(audio[lid])
+            written.append(name)
+            results.append({"id": lid, "status": "ok", "file": name})
+    except OSError as exc:
+        return jsonify({"error": "write failed", "detail": str(exc), "written": written, "app": "voiceforge"}), 500
+    return jsonify({"lines": results, "app": "voiceforge"}), 200
+
+
+app.add_url_rule("/api/vo", endpoint="r0", view_func=_vo, methods=["POST"])
 app.add_url_rule("/api/score", endpoint="r1", view_func=_not_built, methods=["POST"])
 app.add_url_rule("/api/library", endpoint="r2", view_func=_not_built, methods=["GET"])
 
